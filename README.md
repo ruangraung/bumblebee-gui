@@ -95,14 +95,9 @@ directory that answers your question.
 A scanner can only report what it has something to compare against. Bumblebee GUI ships the catalogues and
 points the scanner at them, so a scan reports real matches without any setup.
 
-The catalogues come from upstream's `threat_intel` set, pinned at commit `c1e83c0`: **fifteen catalogues,
-1,103 entries**, covering npm, pypi, rubygems, go, packagist and editor-extension. Each one describes a real
-published campaign, with its source report attached.
+The catalogues come from upstream's `threat_intel` set, pinned at the `v0.2.0` release commit `6840a5e`: **fifteen catalogues, 1,103 entries**, covering npm, pypi, rubygems, go, packagist and editor-extension. Each one describes a real published campaign, with its source report attached.
 
-The scanner is built from a pinned commit for the same reason. Upstream has published no release since
-`v0.1.2`, while the catalogues it maintains moved to schema `0.2.0`, which `v0.1.2` refuses to load. A released
-binary therefore cannot read today's data. The image clones commit `c1e83c0`, asserts that commit after
-checkout, compiles the CLI with the Go toolchain, and fails the build if the binary does not start.
+The image builds the scanner from the same `v0.2.0` release commit. It asserts the checkout before compiling the CLI with the Go toolchain and fails the build if the binary does not start. The catalogue bytes are unchanged from the previous pin, so this release updates scanner code without adding threat-intelligence entries.
 
 Matching is exact: a package is reported when its ecosystem, name and version are all one of those 1,103
 entries. A scan that reports no matches has found that none of the packages it saw is on the list, which is a
@@ -116,10 +111,7 @@ is not a claim that everything it scanned is safe.
 | An empty string | Nothing, which is how you ask for a pure inventory scan |
 | Nothing at all | The bundled catalogues |
 
-Every file's sha256 is pinned in [`threat-intel.manifest`](threat-intel.manifest) and verified while the image
-is built, because this data decides whether a package gets reported as malicious. The catalogues are a
-snapshot rather than a feed: a new campaign reaches the image when the pinned commit is bumped, which shows up
-as a reviewable change to the digests.
+Every file's sha256 is pinned in [`threat-intel.manifest`](threat-intel.manifest) and verified while the image is built, because this data decides whether a package gets reported as malicious. The catalogues are a snapshot rather than a feed: new entries reach the image through a reviewed pin update. The manifest changes only when catalogue bytes change; a scanner-only release can leave every digest unchanged.
 
 That pin is checked weekly by [`.github/workflows/catalogue-pin.yml`](.github/workflows/catalogue-pin.yml), which
 compares the pinned commit with upstream's latest release, checks each manifest digest against the file at that

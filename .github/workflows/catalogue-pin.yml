@@ -2,9 +2,8 @@
 #
 # The image ships upstream's threat_intel set from a commit pinned in
 # Dockerfile.backend, with every file's sha256 listed in threat-intel.manifest.
-# A pin that falls behind a published upstream release means a scan cannot
-# report the campaigns published since, and a scan that reports nothing looks
-# the same either way.
+# A pin behind a published release needs review: scanner code, catalogue data,
+# or both may have changed. Identical catalogue digests do not imply a current CLI.
 #
 # Weekly, and on manual dispatch, scripts/check-catalogue-pin.py asks GitHub for
 # upstream's latest release, compares it with the pinned commit, verifies each

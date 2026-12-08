@@ -1,10 +1,4 @@
-"""The image's scanner comes from a pinned commit, not a release asset.
-
-Upstream has published no release since v0.1.2, while its catalogues moved to
-schema 0.2.0, which v0.1.2 refuses to load. A release download would therefore
-ship a binary that cannot read the data next to it, so the build resolves a
-commit instead. These guard the two halves of that decision.
-"""
+"""The image builds its scanner and fetches its catalogues at one verified commit."""
 
 import re
 from pathlib import Path
@@ -14,6 +8,7 @@ DOCKERFILE = REPO_ROOT / "Dockerfile.backend"
 MANIFEST = REPO_ROOT / "threat-intel.manifest"
 
 COMMIT_ARG = re.compile(r"BUMBLEBEE_COMMIT=([0-9a-fA-F]{40})")
+CATALOGUE_ARG = re.compile(r"BUMBLEBEE_THREAT_INTEL_COMMIT=([0-9a-fA-F]{40})")
 RELEASE_DOWNLOAD = re.compile(r"releases/download")
 
 
@@ -28,6 +23,15 @@ def test_scanner_is_not_fetched_from_a_release():
     # A release asset reappearing here means the binary and the catalogues can
     # drift apart again, which is the defect this pin exists to prevent.
     assert not RELEASE_DOWNLOAD.search(DOCKERFILE.read_text(encoding="utf-8"))
+
+
+def test_scanner_and_catalogues_use_the_same_commit():
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    scanner = COMMIT_ARG.search(text)
+    catalogue = CATALOGUE_ARG.search(text)
+    assert scanner, "the scanner must have a full commit pin"
+    assert catalogue, "the catalogues must have a full commit pin"
+    assert scanner.group(1).lower() == catalogue.group(1).lower()
 
 
 def test_manifest_lists_every_catalogue_once():
