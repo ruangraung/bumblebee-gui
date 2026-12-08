@@ -140,9 +140,9 @@ def _open_inside(path: Path, host_mount: Path) -> Optional[int]:
     descriptor is opened on the resolved location, so a link replaced after an
     earlier check cannot point it somewhere else.
     """
-    resolved = path.resolve()
-    root = host_mount.resolve()
-    if resolved != root and root not in resolved.parents:
+    root = os.path.realpath(host_mount)
+    resolved = os.path.realpath(path)
+    if resolved != root and not resolved.startswith(root + os.sep):
         return None
     try:
         return os.open(resolved, _DIRECTORY_OPEN_FLAGS)
