@@ -11,6 +11,8 @@ These functions turn that silence into a sentence: what is unusable about a
 root, and which directories the scanner can read instead.
 """
 
+import os
+import stat
 from pathlib import Path
 from typing import Iterable, List, Optional
 
@@ -114,6 +116,10 @@ def root_problems(
 # A directory listing is for picking a root by eye, not for walking a tree.
 LISTING_LIMIT = 200
 
+# The last component is opened without following it: the path was resolved and
+# checked immediately before this, and a link swapped since must not redirect it.
+_DIRECTORY_OPEN_FLAGS = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+
 
 def inside_mount(path: str, host_mount: Path = HOST_MOUNT) -> bool:
     """Whether a path is the host mount or a directory below it.
@@ -125,6 +131,41 @@ def inside_mount(path: str, host_mount: Path = HOST_MOUNT) -> bool:
     candidate = Path(path).resolve()
     root = host_mount.resolve()
     return candidate == root or root in candidate.parents
+
+
+def _open_inside(path: Path, host_mount: Path) -> Optional[int]:
+    """Open a directory for listing, or None when it is not inside the mount.
+
+    Resolving here, once, is what makes the listing follow the checked path: the
+    descriptor is opened on the resolved location, so a link replaced after an
+    earlier check cannot point it somewhere else.
+    """
+    root = os.path.realpath(host_mount)
+    resolved = os.path.realpath(path)
+    if resolved != root and not resolved.startswith(root + os.sep):
+        return None
+    try:
+        return os.open(resolved, _DIRECTORY_OPEN_FLAGS)
+    except OSError:
+        return None
+
+
+def _entries_through(fd: int) -> List[tuple[str, bool]]:
+    """Entry names and whether each is a directory, read through a descriptor."""
+    try:
+        names = os.listdir(fd)
+    except OSError:
+        return []
+
+    found: List[tuple[str, bool]] = []
+    for name in names:
+        try:
+            is_dir = stat.S_ISDIR(os.stat(name, dir_fd=fd).st_mode)
+        except OSError:
+            # A dangling link keeps counting as a file, as a plain listing would.
+            is_dir = False
+        found.append((name, is_dir))
+    return found
 
 
 def host_mount_report(
@@ -145,11 +186,18 @@ def host_mount_report(
             "file_count": 0,
         }
 
-    entries = _entries(target)
-    directories = sorted(str(entry) for entry in entries if entry.is_dir())[:limit]
+    entries: List[tuple[str, bool]] = []
+    fd = _open_inside(target, host_mount)
+    if fd is not None:
+        try:
+            entries = _entries_through(fd)
+        finally:
+            os.close(fd)
+
+    directories = sorted(str(target / name) for name, is_dir in entries if is_dir)[:limit]
     # A mount that holds only files still has content; counting those files lets
     # the scan form say "holds files, no subdirectories" instead of "empty".
-    file_count = sum(1 for entry in entries if not entry.is_dir())
+    file_count = sum(1 for _name, is_dir in entries if not is_dir)
     at_root = target.resolve() == host_mount.resolve()
     return {
         "mounted": True,
