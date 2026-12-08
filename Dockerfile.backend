@@ -2,14 +2,11 @@
 
 # The scanner CLI, built from a pinned upstream commit.
 #
-# Upstream has published no release since v0.1.2 (2026-06-18), while the
-# catalogues it maintains moved to schema 0.2.0, which v0.1.2 refuses to load.
-# Building from a commit is the only way to ship a scanner that can read them.
-# The commit is asserted after checkout and git resolves a tree by content, so
-# the source is verified before it is compiled.
+# The scanner and schema 0.2.0 catalogues use the v0.2.0 release commit.
+# The checkout is asserted before compilation; catalogue bytes are verified below.
 FROM golang:1.26-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0 AS scanner
 
-ARG BUMBLEBEE_COMMIT=c1e83c0adb53a7f527b40a7181a690ad99a0a6e0
+ARG BUMBLEBEE_COMMIT=6840a5e89672f3abbc69dd18f304c6a70a1083c0
 
 RUN git clone --quiet https://github.com/perplexityai/bumblebee /src \
     && cd /src \
@@ -39,7 +36,7 @@ RUN chmod +x /usr/local/bin/bumblebee && bumblebee version
 # this data decides what gets reported as malicious: it is fetched at build
 # time rather than at run time, and verified before it is installed. It lives
 # outside /app, which the compose setup bind-mounts over during development.
-ARG BUMBLEBEE_THREAT_INTEL_COMMIT=c1e83c0adb53a7f527b40a7181a690ad99a0a6e0
+ARG BUMBLEBEE_THREAT_INTEL_COMMIT=6840a5e89672f3abbc69dd18f304c6a70a1083c0
 COPY threat-intel.manifest /tmp/threat-intel.manifest
 RUN mkdir -p /opt/bumblebee/threat-intel \
     && cd /tmp \

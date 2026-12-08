@@ -8,9 +8,7 @@ others, recorded here.
 - Project: <https://github.com/perplexityai/bumblebee>
 - Copyright: Perplexity AI and contributors
 - License: Apache-2.0
-- What we ship: the `linux_amd64` binary, compiled during the image build from commit
-  `c1e83c0adb53a7f527b40a7181a690ad99a0a6e0`. Upstream has published no release since `v0.1.2`, so the build
-  resolves the commit directly instead of a release asset.
+- What we ship: the `linux_amd64` binary, compiled during the image build from the `v0.2.0` release commit `6840a5e89672f3abbc69dd18f304c6a70a1083c0`, rather than downloaded as a release asset.
 - Modifications: none to the source. The commit is cloned, the checkout is asserted to be that commit, and the
   unmodified source is compiled into the binary installed in the image.
 
