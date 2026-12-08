@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bumblebee_gui import database, scanner
+from bumblebee_gui import main as api_module
 from bumblebee_gui.main import app
 from bumblebee_gui.models import ScanProfile, ScanStatus, ScanSummary
 
@@ -535,6 +536,55 @@ def test_host_directories_walks_below_the_mount(client, monkeypatch, tmp_path):
 
     assert body["directories"] == [str(inner)]
     assert body["parent"] == str(mount)
+
+
+def test_host_directories_ignores_a_link_replaced_after_the_check(
+    client, monkeypatch, tmp_path
+):
+    """A link that passed the containment check must not redirect the listing.
+
+    The harness performs the replacement at the seam the route owns: after
+    inside_mount approves the path and before the listing reads it.
+    """
+    mount = tmp_path / "host"
+    inside = mount / "projects"
+    inside.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    (outside / "payroll").mkdir(parents=True)
+    link = mount / "race"
+    link.symlink_to(inside)
+    monkeypatch.setattr("bumblebee_gui.main.HOST_MOUNT", mount)
+
+    approve = api_module.inside_mount
+
+    def check_then_replace(path, host_mount=mount):
+        approved = approve(path, host_mount)
+        link.unlink()
+        link.symlink_to(outside)
+        return approved
+
+    monkeypatch.setattr("bumblebee_gui.main.inside_mount", check_then_replace)
+
+    body = client.get("/api/host-directories", params={"path": str(link)}).json()
+
+    assert body["directories"] == []
+
+
+def test_host_directories_lists_through_a_link_that_stays_inside(
+    client, monkeypatch, tmp_path
+):
+    """Control: a link inside the mount keeps listing what it points at."""
+    mount = tmp_path / "host"
+    target = mount / "projects" / "api"
+    nested = target / "nested"
+    nested.mkdir(parents=True)
+    link = mount / "current"
+    link.symlink_to(target)
+    monkeypatch.setattr("bumblebee_gui.main.HOST_MOUNT", mount)
+
+    body = client.get("/api/host-directories", params={"path": str(link)}).json()
+
+    assert body["directories"] == [str(link / "nested")]
 
 
 def test_exposure_catalog_counts_the_installed_catalogues(client, monkeypatch, tmp_path):
