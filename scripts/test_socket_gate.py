@@ -1,0 +1,81 @@
+"""Fail-closed contract tests for Socket scan receipts."""
+import unittest
+
+from socket_gate import validate
+
+
+def receipts():
+    report = {"ok": True, "data": {"healthy": True, "scanId": "test-scan"}}
+    packages = [
+        {"type": kind, "name": "fixture", "version": "1.0", "alerts": []}
+        for kind in ("npm", "pypi")
+    ]
+    return report, {"ok": True, "data": packages}
+
+
+class SocketGateTests(unittest.TestCase):
+    def test_valid_receipts(self):
+        self.assertEqual(validate(*receipts())["packages"], 2)
+
+    def test_empty_scan(self):
+        report, raw = receipts()
+        raw["data"] = []
+        with self.assertRaises(ValueError):
+            validate(report, raw)
+
+    def test_missing_ecosystem(self):
+        report, raw = receipts()
+        raw["data"].pop()
+        with self.assertRaises(ValueError):
+            validate(report, raw)
+
+    def test_unhealthy_policy(self):
+        report, raw = receipts()
+        report["data"]["healthy"] = False
+        with self.assertRaises(ValueError):
+            validate(report, raw)
+
+    def test_malformed_responses(self):
+        for bad in ({}, {"ok": False}, {"ok": True, "data": None}):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    validate(bad, receipts()[1])
+                with self.assertRaises(ValueError):
+                    validate(receipts()[0], bad)
+
+    def test_alert_actions(self):
+        for action in ("error", "warn", "unexpected", None):
+            report, raw = receipts()
+            raw["data"][0]["alerts"] = [{"type": "fixture", "action": action}]
+            with self.subTest(action=action):
+                with self.assertRaises(ValueError):
+                    validate(report, raw)
+
+    def test_ignored_alerts_remain_visible(self):
+        report, raw = receipts()
+        raw["data"][0]["alerts"] = [{"type": "usesEval", "action": "ignore"}]
+        self.assertEqual(validate(report, raw)["actions"], {"ignore": 1})
+
+    def test_malformed_package(self):
+        for field in ("name", "version", "type", "alerts"):
+            report, raw = receipts()
+            del raw["data"][0][field]
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    validate(report, raw)
+
+    def test_malformed_alert(self):
+        report, raw = receipts()
+        raw["data"][0]["alerts"] = [None]
+        with self.assertRaises(ValueError):
+            validate(report, raw)
+
+    def test_missing_scan_id(self):
+        report, raw = receipts()
+        del report["data"]["scanId"]
+        with self.assertRaises(ValueError):
+            validate(report, raw)
+
+
+if __name__ == "__main__":
+    unittest.main()
