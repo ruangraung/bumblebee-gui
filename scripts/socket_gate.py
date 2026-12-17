@@ -90,8 +90,21 @@ def invoke(command):
     result = subprocess.run(command, capture_output=True, text=True, timeout=180)
     if result.returncode:
         # Do not echo subprocess output: authentication failures can contain secrets.
-        raise ValueError(f"Socket command failed with exit {result.returncode}")
+        reason = failure_reason(result)
+        print(f"Socket {command[2]} failed: exit={result.returncode}, category={reason}", file=sys.stderr)
+        raise ValueError("Socket command failed")
     return result.stdout
+
+
+def failure_reason(result):
+    text = (result.stdout + result.stderr).lower()
+    categories = {"quota": "quota", "403": "permission", "401": "authentication",
+                  "forbidden": "permission", "organization": "organization",
+                  "permission": "permission", "token": "authentication"}
+    for marker, category in categories.items():
+        if marker in text:
+            return category
+    return "unclassified"
 
 
 def check_inputs():

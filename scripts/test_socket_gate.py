@@ -1,7 +1,8 @@
 """Fail-closed contract tests for Socket scan receipts."""
 import unittest
+from subprocess import CompletedProcess
 
-from socket_gate import validate
+from socket_gate import failure_reason, validate
 
 
 def receipts():
@@ -14,6 +15,10 @@ def receipts():
 
 
 class SocketGateTests(unittest.TestCase):
+    def test_failure_reason_does_not_echo_output(self):
+        result = CompletedProcess([], 1, "403 with sensitive details", "")
+        self.assertEqual(failure_reason(result), "permission")
+
     def test_valid_receipts(self):
         self.assertEqual(validate(*receipts())["packages"], 2)
 
