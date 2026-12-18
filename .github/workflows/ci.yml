@@ -3,7 +3,7 @@
 # Runs on push to main and every pull request.
 #
 # Layered security model:
-#   - Socket (supply-chain + SAST)  -> malicious-package / code-level gate
+#   - Socket manifest scan        -> dependency organization-policy gate
 #   - gitleaks (committed secrets)  -> credential-leak gate
 #   - npm audit + pip-audit (CVEs)  -> known-vulnerability gates
 #   - build (tsc + vite)            -> compile gate
@@ -32,17 +32,34 @@ jobs:
   supply-chain:
     name: Socket supply-chain scan
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     permissions:
       contents: read
-      issues: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Socket Security
-        uses: SocketDev/socket-basics@fe6259f624e25d30fddf87fd7c255545295cab94 # v2.0.3
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          socket_security_api_key: ${{ secrets.SOCKET_SECURITY_API_KEY }}
+          node-version: "22"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Test coverage guard
+        run: python -m unittest discover -s scripts -p test_socket_gate.py
+      - name: Install discrete Socket CLI (no install interception)
+        run: npm install --prefix "$RUNNER_TEMP/socket-cli" --ignore-scripts --no-audit --no-fund --save-exact socket@1.24.0
+      - name: Scan manifests and verify package coverage
+        env:
+          SOCKET_SECURITY_API_KEY: ${{ secrets.SOCKET_SECURITY_API_KEY }}
+          SOCKET_ORG: ${{ vars.SOCKET_ORG }}
+        run: python scripts/socket_gate.py --socket "$RUNNER_TEMP/socket-cli/node_modules/.bin/socket" --output "$RUNNER_TEMP/socket-receipts"
+      - name: Retain scan receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: socket-receipts
+          path: ${{ runner.temp }}/socket-receipts/
+          retention-days: 7
+          if-no-files-found: warn
 
   secret-scan:
     name: Gitleaks secret scan
