@@ -2,11 +2,11 @@
 
 # The scanner CLI, built from a pinned upstream commit.
 #
-# The scanner and schema 0.2.0 catalogues use the v0.2.0 release commit.
+# The scanner and schema 0.2.0 catalogues use the v0.2.1 release commit.
 # The checkout is asserted before compilation; catalogue bytes are verified below.
 FROM golang:1.26-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0 AS scanner
 
-ARG BUMBLEBEE_COMMIT=6840a5e89672f3abbc69dd18f304c6a70a1083c0
+ARG BUMBLEBEE_COMMIT=d37f55848810e8ec0c9589a5a7cbf31aace6d687
 
 RUN git clone --quiet https://github.com/perplexityai/bumblebee /src \
     && cd /src \
@@ -36,7 +36,7 @@ RUN chmod +x /usr/local/bin/bumblebee && bumblebee version
 # this data decides what gets reported as malicious: it is fetched at build
 # time rather than at run time, and verified before it is installed. It lives
 # outside /app, which the compose setup bind-mounts over during development.
-ARG BUMBLEBEE_THREAT_INTEL_COMMIT=6840a5e89672f3abbc69dd18f304c6a70a1083c0
+ARG BUMBLEBEE_THREAT_INTEL_COMMIT=d37f55848810e8ec0c9589a5a7cbf31aace6d687
 COPY threat-intel.manifest /tmp/threat-intel.manifest
 RUN mkdir -p /opt/bumblebee/threat-intel \
     && cd /tmp \
