@@ -50,6 +50,7 @@ jobs:
       - name: Scan manifests and verify package coverage
         env:
           SOCKET_SECURITY_API_KEY: ${{ secrets.SOCKET_SECURITY_API_KEY }}
+          SOCKET_ORG: ${{ vars.SOCKET_ORG }}
         run: python scripts/socket_gate.py --socket "$RUNNER_TEMP/socket-cli/node_modules/.bin/socket" --output "$RUNNER_TEMP/socket-receipts"
       - name: Retain scan receipts
         if: always()

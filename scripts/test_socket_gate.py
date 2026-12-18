@@ -1,8 +1,9 @@
 """Fail-closed contract tests for Socket scan receipts."""
 import unittest
 from subprocess import CompletedProcess
+from unittest.mock import patch
 
-from socket_gate import failure_reason, validate
+from socket_gate import failure_reason, scan_options, validate
 
 
 def receipts():
@@ -15,6 +16,15 @@ def receipts():
 
 
 class SocketGateTests(unittest.TestCase):
+    def test_explicit_org_for_fresh_runner(self):
+        with patch.dict("os.environ", {"SOCKET_ORG": "fixture-org"}, clear=True):
+            self.assertEqual(scan_options()[-2:], ["--org", "fixture-org"])
+
+    def test_missing_org_fails_closed(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(ValueError):
+                scan_options()
+
     def test_failure_reason_does_not_echo_output(self):
         result = CompletedProcess([], 1, "403 with sensitive details", "")
         self.assertEqual(failure_reason(result), "permission")

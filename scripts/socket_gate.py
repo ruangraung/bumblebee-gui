@@ -128,10 +128,15 @@ def store_summary(output, summary):
     print("Organization policy passed; ignored/monitor alerts are not safety guarantees.")
 
 
+def scan_options():
+    org = require_string(os.environ, "SOCKET_ORG")
+    return ["--json", "--no-banner", "--no-spinner", "--no-interactive", "--org", org]
+
+
 def run_scan(executable, output):
     check_inputs()
     output.mkdir(parents=True, exist_ok=True)
-    common = ["--json", "--no-banner", "--no-spinner", "--no-interactive"]
+    common = scan_options()
     receipt = invoke(create_command(executable, common))
     report = json.loads(receipt)
     (output / "policy.json").write_text(receipt)
